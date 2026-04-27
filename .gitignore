@@ -40,8 +40,8 @@ Thumbs.db
 *.temp
 .cache/
 
-# Directus
-directus/
+# Directus (apenas na raiz do repositório; não confundir com deploy/directus/)
+/directus/
 
 # Database
 *.db
@@ -50,3 +50,9 @@ directus/
 # Scripts temporários
 *.ps1.bak
 
+# Stack Directus em deploy/directus (volumes Docker locais)
+deploy/directus/database/
+deploy/directus/uploads/*
+!deploy/directus/uploads/.gitkeep
+deploy/directus/extensions/*
+!deploy/directus/extensions/.gitkeep

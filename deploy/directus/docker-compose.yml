@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  # --- Banco de Dados Otimizado ---
+  database:
+    image: postgis/postgis:15-3.3-alpine
+    container_name: dashboard_fn_db
+    volumes:
+      - ./database:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: 'directus'
+      POSTGRES_PASSWORD: 'senha_do_banco_fn' 
+      POSTGRES_DB: 'directus'
+    # Configurações de performance para PostgreSQL
+    command: postgres -c shared_buffers=512MB -c effective_cache_size=1536MB -c work_mem=16MB -c maintenance_work_mem=128MB -c max_connections=200
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U directus"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Cache Otimizado ---
+  cache:
+    image: redis:7-alpine
+    container_name: dashboard_fn_cache
+    restart: always
+    command: redis-server --save 60 1 --loglevel warning
+
+  # --- Directus App Turbinado ---
+  directus:
+    image: directus/directus:latest
+    container_name: dashboard_fn_app
+    ports:
+      - '8057:8055'
+    volumes:
+      - ./uploads:/directus/uploads
+      - ./extensions:/directus/extensions
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    environment:
+      KEY: 'chave-unica-dashboard-fn-v2'       
+      SECRET: 'segredo-unico-dashboard-fn-v2'  
+      
+      # --- Banco de Dados ---
+      DB_CLIENT: 'pg'
+      DB_HOST: 'dashboard_fn_db' # Apontando para o container exato
+      DB_PORT: '5432'
+      DB_DATABASE: 'directus'
+      DB_USER: 'directus'
+      DB_PASSWORD: 'senha_do_banco_fn' 
+      
+      # --- Cache (A CORREÇÃO ESTÁ AQUI) ---
+      CACHE_ENABLED: 'true'
+      CACHE_STORE: 'redis'
+      # Forçando o endereço correto do container:
+      CACHE_REDIS: 'redis://dashboard_fn_cache:6379'
+      # Variáveis explícitas de segurança:
+      REDIS_HOST: 'dashboard_fn_cache'
+      REDIS_PORT: '6379'
+      CACHE_TTL: '30m'
+      
+      # --- Admin ---
+      ADMIN_EMAIL: 'admin@dashboard.com' 
+      ADMIN_PASSWORD: 'senha_admin'
+      
+      # --- Performance Node.js ---
+      NODE_OPTIONS: '--max-old-space-size=2048'
+      
+      # --- Pooling de Banco ---
+      DB_POOL_MIN: '2'
+      DB_POOL_MAX: '20'
+      
+      # --- Geral ---
+      PUBLIC_URL: 'http://135.181.144.117:8057'
+    restart: always
